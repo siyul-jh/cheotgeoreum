@@ -44,11 +44,12 @@ test('IP를 바꿔도(또는 몰라도) 전체는 하루 500번까지', async ()
   expect(await withinAiLimit()).toBe(false)
 })
 
-test('Redis가 오류면 막는다(비용 보호)', async () => {
+test('Redis가 오류면 허용하고 로그를 남긴다(저장소 장애가 AI를 멈추지 않게)', async () => {
   stubRedis()
   vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 500 })))
-  vi.spyOn(console, 'error').mockImplementation(() => {})
-  expect(await withinAiLimit('1.2.3.4')).toBe(false)
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  expect(await withinAiLimit('1.2.3.4')).toBe(true)
+  expect(log).toHaveBeenCalled()
 })
 
 test('Redis 설정이 없으면(로컬 개발) 세지 않고 허용한다', async () => {
