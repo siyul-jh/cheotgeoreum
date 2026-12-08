@@ -11,6 +11,9 @@ async function GET({ request }: { request: Request }) {
   const got = Buffer.from(request.headers.get('authorization') ?? '')
   const want = Buffer.from(`Bearer ${secret}`)
   if (got.length !== want.length || !timingSafeEqual(got, want)) return new Response('unauthorized', { status: 401 })
+  // 무료 Redis는 오래 안 쓰면 보관 처리된다(2026-12에 겪음). 하루 한 번 쓰기로 막는다. 실패해도 알림은 보낸다
+  const { redis } = await import('@/shared/api/redis.server')
+  await redis(['SET', 'keepalive', new Date().toISOString()]).catch((error) => console.error('[remind] keepalive', error instanceof Error ? error.message : error))
   const { sendReminders } = await import('@/features/reminder/api/send-reminders.server')
   const result = await sendReminders(new Date())
   console.log('[remind]', result)
