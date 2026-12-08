@@ -1,4 +1,4 @@
-import { redis, withinHourlyLimit } from '@/shared/api/redis.server'
+import { redis, withinLimit } from '@/shared/api/redis.server'
 import type { FeatureRequest, RequestSummary, SendResult } from './feature-requests'
 
 const REPO = 'siyul-jh/cheotgeoreum'
@@ -29,7 +29,7 @@ export function issueBody(body: string): string {
 // ip가 없으면(로컬 개발) 횟수를 세지 않는다
 export async function createIssue({ title, body }: FeatureRequest, ip?: string): Promise<SendResult> {
   try {
-    if (ip && !(await withinHourlyLimit(`request:${ip}`, REQUESTS_PER_HOUR))) return { ok: false, code: 'rate' }
+    if (ip && !(await withinLimit(`request:${ip}`, REQUESTS_PER_HOUR))) return { ok: false, code: 'rate' }
     const res = await github('/issues', { method: 'POST', body: JSON.stringify({ title: TITLE_PREFIX + title, body: issueBody(body) }) })
     if (!res.ok) throw new Error(`github ${res.status}`)
     await redis(['DEL', LIST_CACHE_KEY]).catch(() => {}) // 못 지우면 최대 1분 늦게 보일 뿐

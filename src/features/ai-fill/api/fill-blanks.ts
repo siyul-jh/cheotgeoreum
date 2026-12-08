@@ -17,9 +17,13 @@ export type FillBlanksInput = z.infer<typeof FillBlanksInputSchema>
 export const fillBlanks = createServerFn({ method: 'POST' })
   .validator(FillBlanksInputSchema)
   .handler(async ({ data }) => {
-    const [{ runFillBlanks }, { getModel }] = await Promise.all([
+    const [{ runFillBlanks }, { getModel }, { withinAiLimit }, { getRequestIP }] = await Promise.all([
       import('./fill-blanks.server'),
       import('@/shared/api/llm.server'),
+      import('@/shared/api/ai-limit.server'),
+      import('@tanstack/react-start/server'),
     ])
+    // Vercel은 x-forwarded-for 첫 값을 실제 접속 IP로 덮어쓴다(클라이언트가 위조할 수 없다)
+    if (!(await withinAiLimit(getRequestIP({ xForwardedFor: true })))) return { ok: false as const, code: 'rate_limited' as const }
     return runFillBlanks(data, getModel())
   })

@@ -17,9 +17,13 @@ export type SuggestIdeasInput = z.input<typeof SuggestIdeasInputSchema> // 맞�
 export const suggestIdeas = createServerFn({ method: 'POST' })
   .validator(SuggestIdeasInputSchema)
   .handler(async ({ data }) => {
-    const [{ runSuggestIdeas }, { getModel }] = await Promise.all([
+    const [{ runSuggestIdeas }, { getModel }, { withinAiLimit }, { getRequestIP }] = await Promise.all([
       import('./suggest-ideas.server'),
       import('@/shared/api/llm.server'),
+      import('@/shared/api/ai-limit.server'),
+      import('@tanstack/react-start/server'),
     ])
+    // Vercel은 x-forwarded-for 첫 값을 실제 접속 IP로 덮어쓴다(클라이언트가 위조할 수 없다)
+    if (!(await withinAiLimit(getRequestIP({ xForwardedFor: true })))) return { ok: false as const, code: 'rate_limited' as const }
     return runSuggestIdeas(data, getModel(process.env.LLM_IDEAS_MODEL))
   })
